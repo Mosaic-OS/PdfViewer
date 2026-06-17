@@ -43,7 +43,7 @@ class OutlineRecyclerViewAdapter(
 
     override fun getItemCount(): Int = values.size
 
-    inner class ViewHolder(
+    class ViewHolder(
         binding: OutlineListItemBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         init {

@@ -71,11 +71,13 @@ class DocumentPropertiesRetriever(
             null,
             null
         )?.use { cursor ->
-            cursor.moveToFirst()
+            // A provider may return an empty cursor (0 rows)
+            if (!cursor.moveToFirst()) return@use
             val indexName: Int = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
 
             if (indexName >= 0) {
-                collections[DocumentProperty.FileName] = cursor.getString(indexName)
+                // DISPLAY_NAME may legitimately be null even when the column exists.
+                cursor.getString(indexName)?.let { collections[DocumentProperty.FileName] = it }
             }
 
             val indexSize: Int = cursor.getColumnIndex(OpenableColumns.SIZE)

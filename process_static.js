@@ -65,8 +65,23 @@ function getCommand(command, winExt = "cmd") {
  */
 function commandLine(command, ...args) {
     return new Promise((resolve, reject) => {
-        const subprocess = spawn(command, args, { shell: false, stdio: "inherit" });
-        subprocess.on("close", (code) => code === 0 ? resolve() : reject());
+        // On Windows, getCommand() resolves to a '.cmd' shim (npm, eslint, ...). Node refuses
+        // to spawn '.cmd/.bat' files unless a shell is used (it throws EINVAL since the fix
+        // for CVE-2024-27980, hard-enforced in modern Node). On Unix the resolved path is a
+        // real executable and no shell is needed.
+        //   - Windows: pass the whole command as ONE pre-quoted string with shell:true. Quoting
+        //     each token handles spaces in paths; using a string (not an args array) avoids the
+        //     DEP0190 deprecation that fires for 'shell:true' + args array.
+        //   - Unix: spawn the executable directly, no shell.
+        const isWindows = globalThis.process.platform === "win32";
+        const subprocess = isWindows
+            ? spawn([command, ...args].map((token) => `"${token}"`).join(" "),
+                { shell: true, stdio: "inherit" })
+            : spawn(command, args, { shell: false, stdio: "inherit" });
+        subprocess.on("close", (code) => code === 0
+            ? resolve()
+            : reject(new Error(`Command failed (exit ${code}): ${command} ${args.join(" ")}`)));
+        subprocess.on("error", reject);
     });
 }
 

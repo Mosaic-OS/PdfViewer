@@ -1,3 +1,5 @@
+This is an independent project based on [GrapheneOS PdfViewer](https://github.com/GrapheneOS/PdfViewer). It is **not affiliated with, endorsed by, or maintained by the GrapheneOS team** - all credit for the original application goes to its authors.
+
 Simple Android PDF viewer based on pdf.js and content providers. The app
 doesn't require any permissions. The PDF stream is fed into the sandboxed
 WebView without giving it access to the network, files, content providers or

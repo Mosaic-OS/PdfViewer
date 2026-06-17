@@ -45,10 +45,10 @@ android {
     namespace = "app.grapheneos.pdfviewer"
 
     defaultConfig {
-        applicationId = "app.grapheneos.pdfviewer"
+        applicationId = "app.mosaicos.pdfviewer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 32
+        versionCode = 6
         versionName = versionCode.toString()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -90,7 +90,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("en")
+        localeFilters += listOf("en", "hu")
     }
 }
 

@@ -17,6 +17,10 @@ data class OutlineNode(
         private const val KEY_PAGE_NUMBER = "p"
         private const val KEY_CHILDREN = "c"
 
+        // Cap outline nesting so a pathologically deep (untrusted) PDF outline can't
+        // overflow the parse stack. Deeper children are skipped rather than recursed.
+        private const val MAX_OUTLINE_DEPTH = 128
+
         data class IdTracker(private var currentId: Int = 0) {
             fun getAndIncrement(): Int {
                 currentId++
@@ -29,19 +33,20 @@ data class OutlineNode(
 
             StringReader(input).use { sr ->
                 JsonReader(sr).use { reader ->
-                    return coroutineScope { parseOutlineArray(reader, idTracker) }
+                    return coroutineScope { parseOutlineArray(reader, idTracker, 0) }
                 }
             }
         }
 
         private fun CoroutineScope.parseOutlineArray(
             reader: JsonReader,
-            id: IdTracker
+            id: IdTracker,
+            depth: Int
         ): List<OutlineNode> = with(reader) {
             val topLevelNodes = arrayListOf<OutlineNode>()
             beginArray()
             while (hasNext() && isActive) {
-                topLevelNodes.add(parseOutlineObject(this, id))
+                topLevelNodes.add(parseOutlineObject(this, id, depth))
             }
             endArray()
             topLevelNodes
@@ -49,7 +54,8 @@ data class OutlineNode(
 
         private fun CoroutineScope.parseOutlineObject(
             reader: JsonReader,
-            id: IdTracker
+            id: IdTracker,
+            depth: Int
         ): OutlineNode = with(reader) {
             var title = ""
             var pageNumber = -1
@@ -60,7 +66,16 @@ data class OutlineNode(
                 when (nextName()) {
                     KEY_TITLE -> title = reader.nextString()
                     KEY_PAGE_NUMBER -> pageNumber = reader.nextInt()
-                    KEY_CHILDREN -> children = parseOutlineArray(reader, id)
+                    KEY_CHILDREN ->
+                        children = if (depth < MAX_OUTLINE_DEPTH) {
+                            parseOutlineArray(reader, id, depth + 1)
+                        } else {
+                            // Too deep: skip the remaining subtree iteratively
+                            // (JsonReader.skipValue does not recurse on the call stack)
+                            // and drop these children.
+                            reader.skipValue()
+                            emptyList()
+                        }
                     else -> reader.skipValue()
                 }
             }

@@ -13,9 +13,12 @@ import app.grapheneos.pdfviewer.outline.OutlineNode
 import app.grapheneos.pdfviewer.properties.DEFAULT_VALUE
 import app.grapheneos.pdfviewer.properties.DocumentPropertiesRetriever
 import app.grapheneos.pdfviewer.properties.DocumentProperty
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
@@ -101,7 +104,11 @@ class PdfViewModel(
     val documentName: LiveData<String> get() = _documentName
     private var documentPropertiesJob: Job? = null
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    // SupervisorJob + handler so a failure while parsing one (untrusted) outline can't
+    // crash the process or permanently cancel the scope for the rest of the session.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
+    )
 
     override fun onCleared() {
         super.onCleared()
@@ -139,24 +146,38 @@ class PdfViewModel(
         passwordStatus.postValue(PasswordStatus.Validated)
     }
 
+    // All 'outline' updates happen on the main thread (callers wrap JS-bridge calls in
+    // runOnUiThread; observers/lifecycle are already main) so they use setValue for ordered,
+    // race-free transitions. The single background producer below hops back to Main itself.
     fun clearOutline() {
-        outline.postValue(OutlineStatus.NotLoaded)
+        outline.value = OutlineStatus.NotLoaded
         scope.coroutineContext.cancelChildren()
     }
 
     fun parseOutlineString(outlineString: String?) {
-        if (outlineString != null) {
-            scope.launch {
-                outline.postValue(OutlineStatus.Loaded(OutlineNode.parse(outlineString)))
+        if (outlineString == null) {
+            outline.value = OutlineStatus.Loaded(emptyList())
+            return
+        }
+        scope.launch {
+            val parsed = try {
+                OutlineNode.parse(outlineString)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // A malformed or pathologically deep outline from an untrusted PDF must
+                // degrade to "no outline", never crash the process.
+                emptyList()
             }
-        } else {
-            outline.postValue(OutlineStatus.Loaded(emptyList()))
+            withContext(Dispatchers.Main) {
+                outline.value = OutlineStatus.Loaded(parsed)
+            }
         }
     }
 
     fun setHasOutline(hasOutline: Boolean) {
         if (outline.value == OutlineStatus.NotLoaded) {
-            outline.postValue(if (hasOutline) OutlineStatus.Available else OutlineStatus.NoOutline)
+            outline.value = if (hasOutline) OutlineStatus.Available else OutlineStatus.NoOutline
         }
     }
 
@@ -191,7 +212,15 @@ class PdfViewModel(
         documentPropertiesJob?.cancel()
         documentPropertiesJob = viewModelScope.launch(Dispatchers.IO) {
             val retriever = DocumentPropertiesRetriever(getApplication(), properties, numPages, uri)
-            val result = retriever.retrieve()
+            val result = try {
+                retriever.retrieve()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // A misbehaving/hostile content provider must not crash the app while
+                // resolving document metadata; fall back to whatever the PDF itself provided.
+                emptyMap()
+            }
             ensureActive()
             val name = resolveDocumentName(result)
             withContext(Dispatchers.Main) {
