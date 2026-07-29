@@ -40,13 +40,13 @@ data class OutlineNode(
 
         private fun CoroutineScope.parseOutlineArray(
             reader: JsonReader,
-            id: IdTracker,
+            idTracker: IdTracker,
             depth: Int
         ): List<OutlineNode> = with(reader) {
             val topLevelNodes = arrayListOf<OutlineNode>()
             beginArray()
             while (hasNext() && isActive) {
-                topLevelNodes.add(parseOutlineObject(this, id, depth))
+                topLevelNodes.add(parseOutlineObject(this, idTracker, depth))
             }
             endArray()
             topLevelNodes
