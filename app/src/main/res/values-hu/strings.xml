@@ -12,12 +12,12 @@
     <string name="action_rotate_counterclockwise">Forgatás balra</string>
     <string name="action_share">Megosztás</string>
     <string name="action_save_as">Mentés másként</string>
-    <string name="action_outline">Outline</string>
+    <string name="action_outline">Áttekintés</string>
     <string name="action_view_document_properties">Tulajdonságok</string>
     <string name="action_close">Bezárás</string>
 
     <string name="outline_child_button_description">Beágyazott szerkezeti bejegyzések megtekintése</string>
-    <string name="outline_not_available">Nincs elérhető outline</string>
+    <string name="outline_not_available">Nincs elérhető áttekintés</string>
 
     <string name="debug_action_toggle_text_layer_visibility">Szövegréteg láthatóságának váltása</string>
     <string name="debug_action_crash_webview">WebView összeomlasztása</string>
@@ -40,6 +40,7 @@
 
     <string name="password_prompt_hint">Jelszó</string>
     <string name="password_prompt_description">Írja be a jelszót a PDF fájl visszafejtéséhez</string>
+    <string name="invalid_password">Érvénytelen jelszó</string>
     <string name="open">Megnyitás</string>
     <string name="cancel">Mégsem</string>
 
@@ -56,5 +57,9 @@
     <string name="pdf_version">PDF verzió</string>
     <string name="pages">Oldalak</string>
 
+    <string name="zoom_range">Százalék (%1$d–%2$d%%)</string>
     <string name="unknown_file_size">Ismeretlen</string>
+    <string name="zoom">Nagyítás</string>
+    <string name="zoom_in">Közelítés</string>
+    <string name="zoom_out">Távolítás</string>
 </resources>
